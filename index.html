@@ -3,28 +3,30 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام توزيع لجان الامتحانات الذكي</title>
-    <!-- مكتبة لقراءة ملفات Excel داخل المتصفح -->
+    <title>نظام توزيع لجان الامتحانات المتطور</title>
+    <!-- مكتبات قراءة وتصدير ملفات Excel -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
-        body { font-family: Tahoma, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; color: #333; }
-        .container { max-width: 1000px; margin: auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
-        h1, h2 { color: #2c3e50; text-align: center; }
-        .section { margin-bottom: 25px; padding: 15px; border: 1px solid #ddd; border-radius: 6px; background: #fafafa; }
-        label { font-weight: bold; display: block; margin-bottom: 5px; }
-        input[type="file"], input[type="text"] { width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box; }
-        button { background: #27ae60; color: white; border: none; padding: 10px 20px; font-size: 16px; cursor: pointer; border-radius: 4px; width: 100%; }
-        button:hover { background: #219653; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; background: #fff; font-size: 14px; }
-        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
-        th { background: #2c3e50; color: white; }
-        .result-box { margin-top: 15px; max-height: 350px; overflow-y: auto; }
+        body { font-family: Tahoma, sans-serif; background-color: #f0f4f8; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1100px; margin: auto; background: #fff; padding: 25px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        h1, h2 { color: #1e3a8a; text-align: center; }
+        .section { margin-bottom: 25px; padding: 20px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; }
+        label { font-weight: bold; display: block; margin-bottom: 8px; color: #334155; }
+        input[type="file"], input[type="text"] { width: 100%; padding: 10px; margin-bottom: 12px; box-sizing: border-box; border: 1px solid #94a3b8; border-radius: 6px; }
+        button { background: #2563eb; color: white; border: none; padding: 12px 20px; font-size: 16px; cursor: pointer; border-radius: 6px; width: 100%; font-weight: bold; transition: background 0.3s; }
+        button:hover { background: #1d4ed8; }
+        .btn-excel { background: #16a34a; margin-top: 10px; }
+        .btn-excel:hover { background: #15803d; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; background: #fff; font-size: 13px; }
+        th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: center; }
+        th { background: #1e3a8a; color: white; }
+        .result-box { margin-top: 15px; max-height: 400px; overflow-y: auto; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h1>🏛️ نظام توزيع لجان الامتحانات الذكي</h1>
+    <h1>🏛️ نظام توزيع لجان الامتحانات الذكي والمتقدم</h1>
     
     <!-- قسم رفع الملفات -->
     <div class="section">
@@ -35,71 +37,73 @@
         <label>ملف الاحتياجات اليومية (Excel):</label>
         <input type="file" id="reqFile" accept=".xlsx, .xls">
         
-        <button onclick="runDistribution()">بدء التوزيع الذكي</button>
+        <button onclick="runAdvancedDistribution()">بدء التوزيع الذكي المتسلسل</button>
+        <button class="btn-excel" onclick="exportMasterExcel()">📥 تصدير كافة التقارير إلى ملف Excel احترافي</button>
     </div>
 
-    <!-- قسم الاستعلام الفردي -->
+    <!-- قسم الاستعلام الفردي والإخطارات -->
     <div class="section">
-        <h2>2. استعلام العضو عن جدوله</h2>
-        <label>أدخل كود الموظف (مثلاً: MEM001):</label>
+        <h2>2. استعلام العضو والإخطارات الفردية</h2>
+        <label>أدخل كود الموظف (مثلاً: EMP-001):</label>
         <input type="text" id="searchId" placeholder="اكتب الكود هنا..." onkeyup="searchMember()">
         <div class="result-box" id="searchResult"></div>
     </div>
 
     <!-- النتائج العامة -->
     <div class="section">
-        <h2>3. جدول التوزيع العام</h2>
+        <h2>3. جدول التوزيع العام ومصفوفة الفترات</h2>
         <div class="result-box" id="generalResult">
-            <p style="text-align: center; color: #777;">لم يتم بدء التوزيع بعد.</p>
+            <p style="text-align: center; color: #64748b;">لم يتم بدء التوزيع بعد. يرجى رفع الملفات والضغط على بدء التوزيع.</p>
         </div>
     </div>
 </div>
 
 <script>
-    let globalSchedule = [];
     let staffData = [];
     let reqData = [];
+    let globalSchedule = [];
+    let matrixData = [];
 
-    // قراءة ملف الأعضاء
     document.getElementById('staffFile').addEventListener('change', function(e) {
         let reader = new FileReader();
         reader.onload = function(event) {
             let data = new Uint8Array(event.target.result);
             let workbook = XLSX.read(data, {type: 'array'});
             staffData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
-            alert("تم تحميل ملف الأعضاء بنجاح!");
+            alert("تم تحميل ملف الأعضاء بنجاح (" + staffData.length + " عضواً)");
         };
         reader.readAsArrayBuffer(e.target.files[0]);
     });
 
-    // قراءة ملف الاحتياجات
     document.getElementById('reqFile').addEventListener('change', function(e) {
         let reader = new FileReader();
         reader.onload = function(event) {
             let data = new Uint8Array(event.target.result);
             let workbook = XLSX.read(data, {type: 'array'});
             reqData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
-            alert("تم تحميل ملف الاحتياجات بنجاح!");
+            alert("تم تحميل ملف الاحتياجات بنجاح (" + reqData.length + " فترة/يوم)");
         };
         reader.readAsArrayBuffer(e.target.files[0]);
     });
 
-    function runDistribution() {
+    function runAdvancedDistribution() {
         if(staffData.length === 0 || reqData.length === 0) {
             alert("الرجاء رفع ملف الأعضاء والاحتياجات أولاً!");
             return;
         }
 
         globalSchedule = [];
-        let workCounts = {};
-        staffData.forEach(s => workCounts[s.Member_ID] = 0);
+        let workLoadTracker = {};
+        staffData.forEach(s => workLoadTracker[s.Member_ID] = { total: 0, lastSessionIndex: -99 });
 
-        reqData.forEach(req => {
+        // بناء قائمة الفترات الزمنية المتسلسلة
+        reqData.forEach((req, sIndex) => {
             let date = req['Exam_Date'];
             let session = req['Session'];
             let day = req['Day'];
-            
-            // توزيع الأدوار بناءً على الأساسي والاحتياطي
+            let time = req['Exam_Time'];
+            let committees = req['Committees_Count'];
+
             let rolesConfig = [
                 {role: 'مراقب عام', main: req['Gen_Required_Main'] || 0, reserve: req['Gen_Required_Reserve'] || 0},
                 {role: 'مراقب دور', main: req['Cor_Required_Main'] || 0, reserve: req['Cor_Required_Reserve'] || 0},
@@ -108,60 +112,114 @@
 
             rolesConfig.forEach(conf => {
                 let candidates = staffData.filter(s => s.Role_Type === conf.role);
-                // العدالة التراكمية: اختيار من لديه أقل عدد أيام عمل سابقاً
-                candidates.sort((a, b) => workCounts[a.Member_ID] - workCounts[b.Member_ID]);
                 
+                // خوارزمية التوزيع المتسلسل: تفضيل من ليس لديه تداخل مباشر وأقل إجهاد تراكمي
+                candidates.sort((a, b) => {
+                    let loadA = workLoadTracker[a.Member_ID].total;
+                    let loadB = workLoadTracker[b.Member_ID].total;
+                    if(loadA !== loadB) return loadA - loadB;
+                    let gapA = sIndex - workLoadTracker[a.Member_ID].lastSessionIndex;
+                    let gapB = sIndex - workLoadTracker[b.Member_ID].lastSessionIndex;
+                    return gapB - gapA; // إعطاء الأولوية للراحة المتسلسلة
+                });
+
                 let totalNeeded = conf.main + conf.reserve;
                 let selected = candidates.slice(0, totalNeeded);
-                
-                selected.forEach((person, index) => {
-                    let assignmentType = index < conf.main ? 'أساسي' : 'احتياط';
+
+                selected.forEach((person, idx) => {
+                    let type = idx < conf.main ? 'أساسي' : 'احتياط';
                     globalSchedule.push({
+                        SessionIndex: sIndex + 1,
                         Day: day,
                         Date: date,
                         Session: session,
+                        Time: time,
+                        Committees: committees,
                         ID: person['Member_ID'],
                         Name: person['Full_Name'],
                         Role: conf.role,
-                        Type: assignmentType
+                        Type: type
                     });
-                    workCounts[person['Member_ID']]++;
+                    workLoadTracker[person['Member_ID']].total++;
+                    workLoadTracker[person['Member_ID']].lastSessionIndex = sIndex;
                 });
             });
         });
 
-        // عرض النتائج العامة في الجدول
-        let html = `<table><tr><th>اليوم</th><th>التاريخ</th><th>الفترة</th><th>الكود</th><th>الاسم</th><th>الدور</th><th>التكليف</th></tr>`;
-        globalSchedule.forEach(item => {
-            html += `<tr><td>${item.Day}</td><td>${item.Date}</td><td>${item.Session}</td><td>${item.ID}</td><td>${item.Name}</td><td>${item.Role}</td><td>${item.Type}</td></tr>`;
+        displayGeneralTable();
+        alert("تم إنجاز التوزيع الذكي المتسلسل بنجاح!");
+    }
+
+    function displayGeneralTable() {
+        let html = `<table><tr><th>م</th><th>الكود</th><th>الاسم</th><th>الدور</th><th>إجمالي التكليفات</th></tr>`;
+        staffData.forEach((staff, i) => {
+            let count = globalSchedule.filter(x => x.ID === staff.Member_ID).length;
+            html += `<tr><td>${i+1}</td><td>${staff.Member_ID}</td><td>${staff.Full_Name}</td><td>${staff.Role_Type}</td><td>${count} فترة</td></tr>`;
         });
         html += `</table>`;
         document.getElementById('generalResult').innerHTML = html;
-        alert("تم التوزيع الذكي بنجاح!");
     }
 
     function searchMember() {
         let query = document.getElementById('searchId').value.trim();
         let resultDiv = document.getElementById('searchResult');
-        
-        if(!query) {
-            resultDiv.innerHTML = "";
-            return;
-        }
+        if(!query) { resultDiv.innerHTML = ""; return; }
 
         let filtered = globalSchedule.filter(item => item.ID.toLowerCase() === query.toLowerCase());
-        
-        if(filtered.length === 0) {
-            resultDiv.innerHTML = "<p style='color:red; text-align:center;'>لا توجد تكليفات لهذا الكود أو لم يتم التوزيع بعد.</p>";
+        let staffInfo = staffData.find(s => s.Member_ID.toLowerCase() === query.toLowerCase());
+
+        if(!staffInfo) {
+            resultDiv.innerHTML = "<p style='color:red; text-align:center;'>لم يتم العثور على عضو بهذا الكود.</p>";
             return;
         }
 
-        let html = `<table><tr><th>اليوم</th><th>التاريخ</th><th>الفترة</th><th>الدور</th><th>نوع التكليف</th></tr>`;
-        filtered.forEach(item => {
-            html += `<tr><td>${item.Day}</td><td>${item.Date}</td><td>${item.Session}</td><td>${item.Role}</td><td>${item.Type}</td></tr>`;
-        });
+        let html = `<h3>إخطار التكليف الفردي لـ: ${staffInfo.Full_Name} (${staffInfo.Member_ID})</h3>`;
+        html += `<table><tr><th>الفترة</th><th>اليوم</th><th>التاريخ</th><th>الوقت</th><th>الدور</th><th>نوع التكليف</th></tr>`;
+        if(filtered.length === 0) {
+            html += `<tr><td colspan="6">لا توجد تكليفات مسجلة لهذا العضو.</td></tr>`;
+        } else {
+            filtered.forEach(item => {
+                html += `<tr><td>فترة ${item.SessionIndex} (${item.Session})</td><td>${item.Day}</td><td>${item.Date}</td><td>${item.Time}</td><td>${item.Role}</td><td>${item.Type}</td></tr>`;
+            });
+        }
         html += `</table>`;
         resultDiv.innerHTML = html;
+    }
+
+    function exportMasterExcel() {
+        if(globalSchedule.length === 0) {
+            alert("يرجى إجراء التوزيع أولاً قبل التصدير!");
+            return;
+        }
+
+        let wb = XLSX.utils.book_new();
+
+        // 1. مصفوفة التوزيع العام
+        let matrixRows = staffData.map((staff, idx) => {
+            let row = { 'م': idx + 1, 'كود العضو': staff.Member_ID, 'الاسم': staff.Full_Name, 'الدور التكليفي': staff.Role_Type };
+            reqData.forEach((req, sIdx) => {
+                let assigned = globalSchedule.find(x => x.ID === staff.Member_ID && x.SessionIndex === (sIdx + 1));
+                row[`فترة ${sIdx + 1} (${req.Day} ${req.Session})`] = assigned ? `مكلف (${assigned.Type})` : 'راحة';
+            });
+            return row;
+        });
+        let ws1 = XLSX.utils.json_to_sheet(matrixRows);
+        XLSX.utils.book_append_sheet(wb, ws1, "مصفوفة_التوزيع_العام");
+
+        // 2. شبكة التوزيع الرأسي
+        let ws2 = XLSX.utils.json_to_sheet(globalSchedule);
+        XLSX.utils.book_append_sheet(wb, ws2, "شبكة_التوزيع_الرأسي");
+
+        // 3. التوزيع اليومي للقاعات
+        let ws3 = XLSX.utils.json_to_sheet(globalSchedule.filter(x => x.Type === 'أساسي'));
+        XLSX.utils.book_append_sheet(wb, ws3, "التوزيع_اليومي_للقاعات");
+
+        // 4. طباعة كافة الإخطارات
+        let ws4 = XLSX.utils.json_to_sheet(globalSchedule);
+        XLSX.utils.book_append_sheet(wb, ws4, "طباعة_كافة_الإخطارات");
+
+        // تحميل الملف النهائي
+        XLSX.writeFile(wb, "Exam_Distribution_Master_Report.xlsx");
     }
 </script>
 
